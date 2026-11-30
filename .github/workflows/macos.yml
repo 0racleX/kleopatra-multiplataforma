@@ -1,0 +1,56 @@
+name: macOS (dmg)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Pruebas unitarias
+        run: python3 -m unittest discover -s tests -t . -v
+
+      - name: Caché de descargas de Craft
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/CraftRoot/download
+          key: craft-${{ matrix.arch }}-${{ hashFiles('versions.env', 'macos/craft-blueprints/**') }}
+
+      - name: Compilar
+        run: bash macos/build.sh "$HOME/CraftRoot"
+
+      - name: Recoger el dmg
+        run: |
+          count=$(find "$HOME/CraftRoot/tmp" -maxdepth 1 -name '*.dmg' | wc -l)
+          [ "$count" -eq 1 ] || { echo "Se esperaba un dmg y hay $count"; ls "$HOME/CraftRoot/tmp"; exit 1; }
+          cp "$HOME"/CraftRoot/tmp/*.dmg kleopatra-macos-${{ matrix.arch }}.dmg
+          cp "$HOME/CraftRoot/tmp/paquetes-instalados.txt" .
+
+      # Se publica antes de verificar para poder diagnosticar si la verificación falla
+      - name: Publicar dmg
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kleopatra-macos-${{ matrix.arch }}
+          path: |
+            kleopatra-macos-${{ matrix.arch }}.dmg
+            paquetes-instalados.txt
+            versions.env
+          if-no-files-found: error
+
+      - name: Verificar dmg
+        run: bash macos/verify_dmg.sh kleopatra-macos-${{ matrix.arch }}.dmg "$HOME/CraftRoot"
