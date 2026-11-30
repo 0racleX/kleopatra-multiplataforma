@@ -20,14 +20,24 @@ set +eu
 . "$craft_root/craft/craftenv.sh"
 set -eu
 
-# 2. Recetas oficiales en el commit fijado, más las nuestras
+# 2. Craft y recetas oficiales en los commits fijados. El arranque los clona desde
+#    master; "revision" (más abajo) evita que Craft los vuelva a mover al actualizarse.
+core="$craft_root/craft"
 blueprints="$craft_root/etc/blueprints/locations/craft-blueprints-kde"
-if [ ! -d "$blueprints/.git" ]; then
-    echo "No se encontraron las recetas como repositorio git en $blueprints" >&2
-    exit 1
-fi
-git -C "$blueprints" fetch -q --depth 1 origin "$BLUEPRINTS_COMMIT"
-git -C "$blueprints" checkout -q "$BLUEPRINTS_COMMIT"
+pin() { # <repositorio> <commit>
+    if [ ! -d "$1/.git" ]; then
+        echo "No es un repositorio git: $1" >&2
+        exit 1
+    fi
+    git -C "$1" fetch -q origin
+    git -C "$1" checkout -q "$2"
+}
+check_pins() {
+    (cd "$repo" && python3 -m macos.checks head "$core" "$CRAFT_COMMIT" \
+        && python3 -m macos.checks head "$blueprints" "$BLUEPRINTS_COMMIT")
+}
+pin "$core" "$CRAFT_COMMIT"
+pin "$blueprints" "$BLUEPRINTS_COMMIT"
 
 OVERLAY="$repo/macos/craft-blueprints" SETTINGS="$craft_root/etc/CraftSettings.ini" python3 - <<'PY'
 import configparser, os
@@ -44,6 +54,10 @@ with open(path, "w", encoding="utf-8") as file:
     settings.write(file)
 PY
 
+craft --set revision="$CRAFT_COMMIT" craft/craft-core
+craft --set revision="$BLUEPRINTS_COMMIT" craft/craft-blueprints-kde
+check_pins
+
 # 3. Código de Kleopatra con los cambios de macOS
 bash "$repo/linux/fetch_upstream.sh" "$work/kleopatra"
 (cd "$repo" && python3 -m macos.apply_changes "$work/kleopatra")
@@ -56,4 +70,5 @@ for package in libs/gcrypt libs/assuan2 libs/pinentry libs/gnupg kde/pim/mimetre
     craft --no-cache "$package"
 done
 craft --package kde/pim/kleopatra
+check_pins
 craft --print-installed > "$craft_root/tmp/paquetes-instalados.txt"

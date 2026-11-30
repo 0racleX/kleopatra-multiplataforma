@@ -27,4 +27,6 @@ Se leyeron los 16 archivos de `packaging/macos/` y `src/macos/`, y sus cambios a
 No se vieron descargas fuera de gnupg.org y repositorios de KDE, ejecución de órdenes ajenas a la compilación ni código ofuscado.
 Es una revisión de lectura: no es una auditoría ni un análisis antivirus, y no cubre Craft, las recetas oficiales ni las bibliotecas.
 
+El port declara compilarse en Apple Silicon sobre la rama de desarrollo; aquí se aplica a v26.08.3 y también a Intel, sin probar.
+
 La caché binaria de Craft (files.kde.org) entrega dependencias ya compiladas por KDE; esas no están fijadas por este repositorio.

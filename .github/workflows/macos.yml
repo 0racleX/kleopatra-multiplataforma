@@ -31,6 +31,17 @@ jobs:
           path: ~/CraftRoot/download
           key: craft-${{ matrix.arch }}-${{ hashFiles('versions.env', 'macos/craft-blueprints/**') }}
 
+      # En Intel, el compilador busca por defecto en /usr/local, donde instala Homebrew
+      - name: Quitar bibliotecas de Homebrew
+        if: matrix.arch == 'x86_64'
+        run: |
+          for formula in $(brew list --formula); do
+            case "$formula" in
+              git|python*|openssl*) ;;
+              *) brew unlink "$formula" ;;
+            esac
+          done
+
       - name: Compilar
         run: bash macos/build.sh "$HOME/CraftRoot"
 

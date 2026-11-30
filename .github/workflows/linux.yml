@@ -19,6 +19,8 @@ jobs:
 
       - name: Instalar flatpak
         run: |
+          # Ubuntu 24.04 restringe los espacios de usuario que necesita el sandbox de flatpak
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
