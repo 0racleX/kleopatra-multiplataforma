@@ -1,0 +1,64 @@
+name: Linux (Flatpak)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Pruebas unitarias
+        run: python3 -m unittest discover -s tests -t . -v
+
+      - name: Instalar flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Preparar fuentes y manifiesto
+        run: |
+          mkdir -p build
+          bash linux/fetch_upstream.sh build/kleopatra
+          if compgen -G "patches/linux/*.patch" > /dev/null; then cp patches/linux/*.patch build/; fi
+          python3 -m linux.make_manifest build/kleopatra/.flatpak-manifest.json build/manifest.json
+          cat build/manifest.json
+
+      - name: Compilar
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean \
+            --repo=build/repo build/out build/manifest.json
+          flatpak build-bundle \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            build/repo kleopatra-linux-x86_64.flatpak org.kde.kleopatra
+
+      - name: Instalar y comprobar que arranca
+        run: |
+          flatpak install --user -y kleopatra-linux-x86_64.flatpak
+          xvfb-run -a dbus-run-session -- flatpak run org.kde.kleopatra --version
+
+      # Se publica antes de la prueba de GnuPG para poder diagnosticar si esta falla
+      - name: Publicar paquete
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kleopatra-linux-x86_64
+          path: |
+            kleopatra-linux-x86_64.flatpak
+            versions.env
+            build/manifest.json
+          if-no-files-found: error
+
+      - name: Prueba de humo de GnuPG dentro del sandbox
+        run: |
+          dir="$HOME/smoke"
+          mkdir -p "$dir"
+          cp tests/smoke_gpg.py "$dir/"
+          dbus-run-session -- flatpak run --filesystem="$dir" --command=python3 org.kde.kleopatra \
+            "$dir/smoke_gpg.py" --gpg gpg --workdir "$dir"
