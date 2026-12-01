@@ -13,6 +13,8 @@ git init -q "$work/craft"
 git -C "$work/craft" fetch -q --depth 1 https://github.com/KDE/craft "$CRAFT_COMMIT"
 git -C "$work/craft" checkout -q FETCH_HEAD
 echo "$CRAFT_BOOTSTRAP_SHA256  $work/craft/setup/CraftBootstrap.py" | shasum -a 256 -c -
+# Craft elige Android, aun en macOS, si existen estas dos variables (el runner de GitHub las trae)
+unset ANDROID_NDK ANDROID_SDK_ROOT
 python3 "$work/craft/setup/CraftBootstrap.py" --prefix "$craft_root" --localDev "$work/craft" --use-defaults
 
 # craftenv.sh no admite el modo estricto

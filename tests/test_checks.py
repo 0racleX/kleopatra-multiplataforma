@@ -60,6 +60,13 @@ class ScriptWiringTest(unittest.TestCase):
         after_package = script.split("craft --package kde/pim/kleopatra")[1]
         self.assertIn("check_pins", after_package)
 
+    def test_build_hides_android_sdk_before_bootstrapping_craft(self):
+        # Con estas dos variables (las trae el runner de GitHub), Craft se configura para Android
+        script = read("macos/build.sh")
+        unset = "unset ANDROID_NDK ANDROID_SDK_ROOT"
+        self.assertIn(unset, script)
+        self.assertLess(script.index(unset), script.index('python3 "$work/craft/setup/CraftBootstrap.py"'))
+
     def test_verify_hides_build_tree_before_running_gnupg(self):
         script = read("macos/verify_dmg.sh")
         self.assertIn('mv "$craft_root" "$craft_root.off"', script)
