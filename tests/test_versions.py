@@ -47,6 +47,12 @@ class VersionsTest(unittest.TestCase):
     def test_repo_file_is_valid(self):
         self.assertEqual(load_versions(ROOT / "versions.env")["KLEOPATRA_TAG"], "v26.08.3")
 
+    def test_ktextaddons_is_the_release_kpimtextedit_requires(self):
+        # kpimtextedit v26.08.3 pide KF6TextEmoticonsWidgets 2.0.2; la rama 1.9 del
+        # manifiesto original solo da 1.9.1 y CMake falla. Este es el commit de v2.0.2.
+        pinned = load_versions(ROOT / "versions.env")["KTEXTADDONS_COMMIT"]
+        self.assertEqual(pinned, "6c9df0c704d8769595e3dd020fe70fdf9e609091")
+
 
 if __name__ == "__main__":
     unittest.main()
